@@ -7,6 +7,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { formatCompactCount } from '@/lib/postUtils';
+import { tabularNums } from '@/constants/theme';
 
 type Props = {
   value: number;
@@ -40,7 +41,9 @@ export default function RollingCounter({ value, style }: Props) {
 
   return (
     <View style={styles.clip}>
-      <Animated.Text style={[style, animStyle]}>{formatCompactCount(value)}</Animated.Text>
+      <Animated.Text style={[tabularNums, style, animStyle]}>
+        {formatCompactCount(value)}
+      </Animated.Text>
     </View>
   );
 }

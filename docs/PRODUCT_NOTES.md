@@ -27,6 +27,18 @@ Living reference for product direction, monetization/cost notes, and UX rules de
 
 ---
 
+## Tomorrow's Exploration & Polish Queue
+1. **End-to-End 2-Device Private Chat Testing:**
+   - Test opening DMs from L0 posts and L1 replies, context strip + vibe pills, realtime message delivery, reactions, directional photo requests + obscured photo → swipe-to-dismiss lightbox, End Chat photo wipe, and `"Remove from my chats"` auto-purge.
+2. **Pull-to-Refresh Animation:**
+   - Replace the stock Android/iOS spinner with a custom tactile pull-to-refresh (e.g., subtle Nana pulse/shimmer indicator with a soft haptic threshold pop).
+3. **Header Treatment:**
+   - Prototype cleaner Home/screen headers (e.g., scroll-reactive frosted/floating header matching the Floating Cradled bottom bar, subtle title collapse or border reveal on scroll).
+4. **Shared-Element Card → Post Detail Transition:**
+   - Explore expanding the exact tapped feed card seamlessly into the Post Detail hero card (zoom/morph from its grid coordinates rather than a generic sideways slide).
+
+---
+
 ## UX Audit & Design Backlog
 1. **Marvel Snap–Inspired Card Finishes:**
    - Replace flat 2-stop overlays with richer procedural/shader finishes (grain, metallic/holographic refraction, living aurora mesh, bevel rims) once visual references are gathered.

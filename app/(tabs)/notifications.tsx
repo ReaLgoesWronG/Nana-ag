@@ -76,7 +76,7 @@ export default function NotificationsScreen() {
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={items.length === 0 ? { flex: 1 } : { paddingBottom: spacing.xl }}
+          contentContainerStyle={items.length === 0 ? { flex: 1, paddingBottom: 112 } : { paddingBottom: 112 }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
           }

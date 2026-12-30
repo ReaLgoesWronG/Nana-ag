@@ -7,8 +7,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,12 +21,13 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 import { relativeTime, type Post } from '@/lib/postUtils';
 import { useProfile } from '@/context/AuthContext';
 import { useLike } from '@/hooks/useLike';
 import { useReplyThread } from '@/hooks/useReplyThread';
+import { useKeyboardAvoidance } from '@/hooks/useKeyboardAvoidance';
 import { openOrCreateChat } from '@/hooks/useChat';
 import { blockUser } from '@/hooks/useSafety';
 import { haptics } from '@/lib/haptics';
@@ -50,6 +49,12 @@ export default function PostDetailScreen() {
   const [replyTarget, setReplyTarget] = useState<Post | null>(null);
   const [startingChat, setStartingChat] = useState(false);
   const [reportTarget, setReportTarget] = useState<Post | null>(null);
+  const {
+    containerRef,
+    keyboardVisible,
+    paddingBottom: keyboardPaddingBottom,
+    onContainerLayout,
+  } = useKeyboardAvoidance();
   const lastHeroTapRef = useRef(0);
   const heartBurstScale = useSharedValue(0);
   const heartBurstOpacity = useSharedValue(0);
@@ -190,9 +195,16 @@ export default function PostDetailScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <View
+      ref={containerRef}
+      onLayout={onContainerLayout}
+      style={[
+        styles.container,
+        {
+          paddingTop: insets.top,
+          paddingBottom: keyboardPaddingBottom,
+        },
+      ]}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -275,12 +287,15 @@ export default function PostDetailScreen() {
         {/* Thread section */}
         <View style={styles.threadHeader}>
           <Text style={styles.threadTitle}>Replies</Text>
+          {post.reply_count > 0 && (
+            <Text style={styles.threadCount}>{post.reply_count}</Text>
+          )}
         </View>
 
         {loadingReplies ? (
           <ActivityIndicator color={colors.accent} style={{ marginVertical: spacing.xl }} />
         ) : groups.length === 0 ? (
-          <Text style={styles.noReplies}>No replies yet — start the conversation below.</Text>
+          <Text style={styles.noReplies}>No replies yet. Start the conversation below.</Text>
         ) : (
           <View style={styles.threadList}>
             {groups.map(({ l1, l2s }) => (
@@ -293,6 +308,7 @@ export default function PostDetailScreen() {
                 <ReplyCard
                   reply={l1}
                   isOwn={profile?.id === l1.user_id}
+                  isOp={l1.user_id === post.user_id}
                   onReplyTap={(r) => {
                     haptics.tick();
                     setReplyTarget(r);
@@ -309,6 +325,7 @@ export default function PostDetailScreen() {
                           reply={l2}
                           isL2
                           isOwn={profile?.id === l2.user_id}
+                          isOp={l2.user_id === post.user_id}
                           onMenuTap={handlePostMenu}
                         />
                       </Animated.View>
@@ -322,7 +339,7 @@ export default function PostDetailScreen() {
       </ScrollView>
 
       {/* Sticky retargetable composer */}
-      <View style={{ paddingBottom: Math.max(insets.bottom, 6) }}>
+      <View style={{ paddingBottom: keyboardVisible ? 4 : Math.max(insets.bottom, 6) }}>
         <ReplyComposer
           rootPostId={post.id}
           replyTarget={replyTarget}
@@ -350,7 +367,7 @@ export default function PostDetailScreen() {
           }}
         />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -401,6 +418,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.caption.fontFamily,
     fontSize: 11,
     color: colors.textSecondary,
+    ...tabularNums,
   },
   scrollContent: {
     paddingBottom: spacing.xxl,
@@ -408,7 +426,7 @@ const styles = StyleSheet.create({
   cardWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
   },
   heartBurstOverlay: {
     position: 'absolute',
@@ -424,7 +442,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
+    paddingBottom: spacing.md,
     gap: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle,
   },
   actionPill: {
     flexDirection: 'row',
@@ -442,6 +463,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.bodyMed.fontFamily,
     fontSize: 13,
     color: colors.textPrimary,
+    ...tabularNums,
   },
   dmBtn: {
     marginLeft: 'auto',
@@ -462,14 +484,23 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   threadHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.sm,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xs,
   },
   threadTitle: {
     fontFamily: typography.subhead.fontFamily,
     fontSize: 15,
     color: colors.textPrimary,
+  },
+  threadCount: {
+    fontFamily: typography.captionMed.fontFamily,
+    fontSize: 12,
+    color: colors.textTertiary,
+    ...tabularNums,
   },
   noReplies: {
     paddingHorizontal: spacing.lg,
@@ -480,15 +511,18 @@ const styles = StyleSheet.create({
   },
   threadList: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.md,
   },
   group: {
-    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle,
   },
   l2Stack: {
-    paddingLeft: spacing.lg,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.borderSubtle,
-    gap: spacing.xs + 2,
+    marginTop: spacing.md,
+    marginLeft: 4,
+    paddingLeft: spacing.md,
+    borderLeftWidth: 1.5,
+    borderLeftColor: colors.border,
+    gap: spacing.md,
   },
 });

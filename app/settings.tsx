@@ -8,6 +8,8 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  Platform,
+  Share,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +20,7 @@ import { getLocalRecoveryCode, issueRecoveryCode } from '@/lib/auth';
 import { formatProfilePills } from '@/lib/profileFields';
 import { supabase } from '@/lib/supabase';
 import { unblockUser } from '@/hooks/useSafety';
+import { haptics } from '@/lib/haptics';
 
 type BlockedRow = {
   blocked_id: string;
@@ -33,6 +36,7 @@ export default function SettingsScreen() {
 
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [rotatingCode, setRotatingCode] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState<BlockedRow[]>([]);
   const [deleting, setDeleting] = useState(false);
@@ -100,10 +104,29 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleSaveCode = async () => {
+    if (!recoveryCode) return;
+    haptics.pop();
+    try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(recoveryCode);
+        setCopiedCode(true);
+        setTimeout(() => setCopiedCode(false), 2000);
+        return;
+      }
+      await Share.share({
+        message: `Nana recovery code: ${recoveryCode}`,
+        title: 'Nana recovery code',
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
   const handleLogout = () => {
     Alert.alert(
       'Log out?',
-      'Save your recovery code first — it is the only way back into this anonymous account.',
+      'Save your recovery code first. It is the only way back into this anonymous account.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -211,9 +234,15 @@ export default function SettingsScreen() {
             account on a new device.
           </Text>
 
-          <Pressable style={styles.codeBox} onPress={() => setShowCode((v) => !v)}>
+          <Pressable
+            style={styles.codeBox}
+            onPress={() => {
+              haptics.tick();
+              setShowCode((v) => !v);
+            }}
+          >
             <Text style={styles.codeText}>
-              {showCode ? (recoveryCode ?? 'Tap generate below') : '•••••-•••••-••••-••••'}
+              {showCode ? (recoveryCode ?? 'Tap New code below') : '•••••-•••••-••••-••••'}
             </Text>
             <Ionicons
               name={showCode ? 'eye-off-outline' : 'eye-outline'}
@@ -222,17 +251,34 @@ export default function SettingsScreen() {
             />
           </Pressable>
 
-          <Pressable
-            style={styles.secondaryBtn}
-            onPress={handleRotateCode}
-            disabled={rotatingCode}
-          >
-            {rotatingCode ? (
-              <ActivityIndicator size="small" color={colors.textPrimary} />
-            ) : (
-              <Text style={styles.secondaryBtnText}>Generate new code</Text>
-            )}
-          </Pressable>
+          <View style={styles.codeActions}>
+            <Pressable
+              style={[styles.secondaryBtn, styles.codeActionBtn, !recoveryCode && { opacity: 0.45 }]}
+              onPress={handleSaveCode}
+              disabled={!recoveryCode}
+            >
+              <Ionicons
+                name={copiedCode ? 'checkmark' : 'copy-outline'}
+                size={15}
+                color={colors.textPrimary}
+              />
+              <Text style={styles.secondaryBtnText}>
+                {copiedCode ? 'Copied' : Platform.OS === 'web' ? 'Copy code' : 'Copy / Save'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.secondaryBtn, styles.codeActionBtn]}
+              onPress={handleRotateCode}
+              disabled={rotatingCode}
+            >
+              {rotatingCode ? (
+                <ActivityIndicator size="small" color={colors.textPrimary} />
+              ) : (
+                <Text style={styles.secondaryBtnText}>New code</Text>
+              )}
+            </Pressable>
+          </View>
         </View>
 
         {/* Blocked Users */}
@@ -306,11 +352,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   sectionTitle: {
-    fontFamily: typography.captionMed.fontFamily,
-    fontSize: 11,
+    fontFamily: typography.subhead.fontFamily,
+    fontSize: 13,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
@@ -368,6 +412,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     letterSpacing: 1,
     color: colors.textPrimary,
+  },
+  codeActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  codeActionBtn: {
+    flex: 1,
+    marginTop: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
   secondaryBtn: {
     marginTop: spacing.sm,

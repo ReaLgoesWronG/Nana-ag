@@ -31,7 +31,7 @@ export default function MediaSettingsModal({
 
           <Text style={styles.body}>
             {myReceiveEnabled
-              ? `${otherName} can send you photos in this chat. Turning this off blocks future photos — photos already shared stay visible until the chat ends.`
+              ? `${otherName} can send you photos in this chat. Turning this off blocks future photos. Photos already shared stay visible until the chat ends.`
               : `Let ${otherName} send you photos in this chat? Photos stay hidden until you tap to view, and you can turn this off anytime.`}
           </Text>
 
