@@ -7,6 +7,8 @@ type Props = {
   children: string;
   fontSize: number;
   lineHeight: number;
+  fontFamily?: string;
+  letterSpacing?: number;
   numberOfLines?: number;
   variant?: 'grid' | 'hero';
   style?: StyleProp<TextStyle>;
@@ -25,6 +27,8 @@ export default function ParallaxCardText({
   children,
   fontSize,
   lineHeight,
+  fontFamily = 'BricolageGrotesque_700Bold',
+  letterSpacing,
   numberOfLines,
   variant = 'grid',
   style,
@@ -62,11 +66,11 @@ export default function ParallaxCardText({
   }, [textThrow]);
 
   const sharedTextStyle: TextStyle = {
-    fontFamily: 'DMSans_700Bold',
+    fontFamily,
     fontSize,
     lineHeight,
     textAlign: 'center',
-    letterSpacing: variant === 'hero' ? -0.3 : -0.1,
+    letterSpacing: letterSpacing ?? (variant === 'hero' ? -0.3 : -0.1),
   };
 
   return (

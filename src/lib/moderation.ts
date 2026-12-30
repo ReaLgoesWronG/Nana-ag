@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import type { Post } from './postUtils';
 import type { BackgroundType, CardFinish, CardShade } from '@/constants/backgrounds';
+import type { CardFontId } from '@/constants/cardFonts';
 
 export type SubmitPostInput = {
   display_name: string;
@@ -10,6 +11,7 @@ export type SubmitPostInput = {
   background_value: string;
   card_finish: CardFinish;
   card_shade?: CardShade;
+  card_font?: CardFontId;
   location_label?: string | null;
   allow_dms: boolean;
   is_sensitive: boolean;

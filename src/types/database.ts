@@ -351,6 +351,7 @@ export type Database = {
           background_type: Database["public"]["Enums"]["background_type"]
           background_value: string
           card_finish: Database["public"]["Enums"]["card_finish_type"]
+          card_font: string
           card_shade: Database["public"]["Enums"]["card_shade_type"]
           chat_count: number
           content: string
@@ -373,6 +374,7 @@ export type Database = {
           background_type?: Database["public"]["Enums"]["background_type"]
           background_value: string
           card_finish?: Database["public"]["Enums"]["card_finish_type"]
+          card_font?: string
           card_shade?: Database["public"]["Enums"]["card_shade_type"]
           chat_count?: number
           content: string
@@ -394,6 +396,7 @@ export type Database = {
           background_type?: Database["public"]["Enums"]["background_type"]
           background_value?: string
           card_finish?: Database["public"]["Enums"]["card_finish_type"]
+          card_font?: string
           card_shade?: Database["public"]["Enums"]["card_shade_type"]
           chat_count?: number
           content?: string
@@ -604,6 +607,7 @@ export type Database = {
           background_type: Database["public"]["Enums"]["background_type"]
           background_value: string
           card_finish: Database["public"]["Enums"]["card_finish_type"]
+          card_font: string
           card_shade: Database["public"]["Enums"]["card_shade_type"]
           chat_count: number
           content: string
@@ -629,6 +633,29 @@ export type Database = {
       }
       hide_chat: { Args: { p_chat_id: string }; Returns: undefined }
       mark_chat_read: { Args: { p_chat_id: string }; Returns: undefined }
+      service_get_recovery_by_lookup: {
+        Args: { p_lookup: string }
+        Returns: {
+          code_hash: string
+          code_salt: string
+          failed_attempts: number
+          locked_until: string
+          user_id: string
+        }[]
+      }
+      service_record_recovery_failure: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      service_upsert_recovery: {
+        Args: {
+          p_hash: string
+          p_lookup: string
+          p_salt: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       age_range_type: "18-20" | "21-25" | "26-29" | "30-35" | "36-44" | "45+"

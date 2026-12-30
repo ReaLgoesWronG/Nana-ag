@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Keyboard,
   Alert,
+  BackHandler,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -31,6 +32,12 @@ import {
   type CardPalette,
   type CardShade,
 } from '@/constants/backgrounds';
+import {
+  CARD_FONTS,
+  DEFAULT_CARD_FONT,
+  getCardFontSpec,
+  type CardFontId,
+} from '@/constants/cardFonts';
 import { scaleFontSize } from '@/lib/postUtils';
 import { submitModeratedPost } from '@/lib/moderation';
 import { getCoarseLocationLabel } from '@/lib/location';
@@ -45,17 +52,22 @@ function LiveCardEditor({
   value,
   onChangeText,
   fontSize,
+  lineHeight,
+  fontFamily,
+  letterSpacing,
   isLightSurface,
 }: {
   inputRef: React.RefObject<ComponentRef<typeof TextInput> | null>;
   value: string;
   onChangeText: (t: string) => void;
   fontSize: number;
+  lineHeight: number;
+  fontFamily: string;
+  letterSpacing: number;
   isLightSurface: boolean;
 }) {
   const motion = useCardMotion();
   const hasMotion = (motion?.finish ?? 'matte') !== 'matte';
-  const lineHeight = fontSize * 1.28;
 
   const inputStyle = useAnimatedStyle(() => {
     const mx = motion ? motion.motionX.value : 0;
@@ -79,8 +91,10 @@ function LiveCardEditor({
           style={[
             styles.cardInput,
             {
+              fontFamily,
               fontSize,
               lineHeight,
+              letterSpacing,
               color: inkColor,
               textShadowColor: isLightSurface ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.3)',
               textShadowOffset: { width: 0, height: isLightSurface ? 0.5 : 1.5 },
@@ -116,7 +130,7 @@ export default function ComposeScreen() {
   );
   const [finish, setFinish] = useState<CardFinish>('matte');
   const [shade, setShade] = useState<CardShade>('vivid');
-  const [stageHeight, setStageHeight] = useState(0);
+  const [cardFont, setCardFont] = useState<CardFontId>(DEFAULT_CARD_FONT);
 
   const {
     containerRef,
@@ -139,17 +153,26 @@ export default function ComposeScreen() {
     }
   }, [step]);
 
-  const maxW = Math.min(width - spacing.xl * 2, 340);
-  // Step 1: fills the stage above the keyboard; Step 2: balanced hero above the styling studio
-  const writeAvailH = stageHeight > 0 ? Math.max(180, stageHeight - spacing.lg * 2) : height * 0.42;
-  const cardWidth = step === 'write' ? maxW : Math.min(maxW, 316);
-  const cardHeight =
-    step === 'write'
-      ? Math.min(cardWidth * 1.0, writeAvailH)
-      : Math.min(cardWidth * 0.92, height * 0.36);
+  // Intercept Android system back gesture on Step 2 so it returns to Step 1 instead of discarding the draft
+  useEffect(() => {
+    if (step !== 'style') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      haptics.tick();
+      setError(null);
+      setStep('write');
+      return true;
+    });
+    return () => sub.remove();
+  }, [step]);
+
+  const styleCardWidth = Math.min(width - spacing.xl * 2, 320);
+  const styleCardHeight = Math.min(styleCardWidth * 0.92, height * 0.36);
 
   const serialized = serializeBackground(palette);
-  const fontSize = scaleFontSize(content.length, cardHeight < 250 ? 'grid' : 'hero');
+  const fontSpec = getCardFontSpec(cardFont);
+  const baseFontSize = scaleFontSize(content.length, 'hero');
+  const fontSize = Math.round(baseFontSize * fontSpec.scale * 10) / 10;
+  const lineHeight = fontSize * fontSpec.lineHeightMult;
   const remaining = 280 - content.length;
 
   const isLightSurface = useMemo(
@@ -159,6 +182,14 @@ export default function ComposeScreen() {
 
   const badgeBg = isLightSurface ? 'rgba(20, 17, 15, 0.12)' : 'rgba(0, 0, 0, 0.44)';
   const badgeFg = isLightSurface ? '#14110F' : 'rgba(255, 255, 255, 0.94)';
+
+  const handleShufflePalette = () => {
+    haptics.pop();
+    const others = GRADIENT_PALETTES.filter((p) => p.id !== palette.id);
+    if (others.length > 0) {
+      setPalette(others[Math.floor(Math.random() * others.length)]);
+    }
+  };
 
   const handleGoToStyle = () => {
     if (!content.trim()) return;
@@ -209,6 +240,7 @@ export default function ComposeScreen() {
         background_value: serialized.background_value,
         card_finish: finish,
         card_shade: shade,
+        card_font: cardFont,
         location_label: locationLabel,
         allow_dms: allowDms,
         is_sensitive: isSensitive,
@@ -297,15 +329,9 @@ export default function ComposeScreen() {
         )}
       </View>
 
-      {/* STEP 1: Distraction-free Writing Stage (zero toolbars near keyboard) */}
+      {/* STEP 1: Full-Canvas Writing Stage (even 14px margins all around above keyboard) */}
       {step === 'write' ? (
-        <View
-          style={styles.writeStage}
-          onLayout={(e) => {
-            const h = Math.round(e.nativeEvent.layout.height);
-            if (Math.abs(h - stageHeight) > 4) setStageHeight(h);
-          }}
-        >
+        <View style={styles.writeStage}>
           <CardSurface
             backgroundType={serialized.background_type}
             backgroundValue={serialized.background_value}
@@ -313,8 +339,19 @@ export default function ComposeScreen() {
             shade={shade}
             interactiveTilt={false}
             borderRadius={radius.card}
-            style={{ width: cardWidth, height: cardHeight }}
+            style={styles.writeCardFull}
           >
+            {/* Subtle corner shuffle pill to roll a fresh backdrop while writing */}
+            <Pressable
+              style={[styles.shufflePill, { backgroundColor: badgeBg }]}
+              onPress={handleShufflePalette}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Shuffle card backdrop"
+            >
+              <Ionicons name="shuffle" size={14} color={badgeFg} />
+            </Pressable>
+
             <LiveCardEditor
               inputRef={inputRef}
               value={content}
@@ -323,6 +360,9 @@ export default function ComposeScreen() {
                 if (error) setError(null);
               }}
               fontSize={fontSize}
+              lineHeight={lineHeight}
+              fontFamily={fontSpec.fontFamily}
+              letterSpacing={fontSpec.letterSpacing}
               isLightSurface={isLightSurface}
             />
 
@@ -380,7 +420,7 @@ export default function ComposeScreen() {
                 shade={shade}
                 interactiveTilt
                 borderRadius={radius.card}
-                style={{ width: cardWidth, height: cardHeight }}
+                style={{ width: styleCardWidth, height: styleCardHeight }}
               >
                 {(isSensitive || !allowDms) && (
                   <View style={styles.previewBadges}>
@@ -400,7 +440,9 @@ export default function ComposeScreen() {
                 <View style={styles.previewTextArea}>
                   <ParallaxCardText
                     fontSize={fontSize}
-                    lineHeight={fontSize * 1.28}
+                    lineHeight={lineHeight}
+                    fontFamily={fontSpec.fontFamily}
+                    letterSpacing={fontSpec.letterSpacing}
                     variant="hero"
                   >
                     {content.trim()}
@@ -437,7 +479,45 @@ export default function ComposeScreen() {
 
             {/* All-in-one Styling Studio (zero hidden tabs, zero keyboard collision) */}
             <Animated.View entering={FadeInDown.duration(220)} style={styles.studioPanel}>
-              {/* 1. Backdrop Swatches */}
+              {/* 1. Curated Card Typefaces (self-previewing pills) */}
+              <View style={styles.studioSection}>
+                <View style={styles.sectionRow}>
+                  <Text style={styles.sectionLabel}>Type</Text>
+                  <Text style={styles.sectionMeta}>{fontSpec.label}</Text>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.fontRow}
+                >
+                  {CARD_FONTS.map((item) => {
+                    const active = cardFont === item.id;
+                    return (
+                      <Pressable
+                        key={item.id}
+                        style={[styles.fontPill, active && styles.fontPillActive]}
+                        onPress={() => {
+                          setCardFont(item.id);
+                          haptics.tick();
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.fontPillText,
+                            { fontFamily: item.fontFamily },
+                            active && styles.fontPillTextActive,
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              {/* 2. Backdrop Swatches */}
               <View style={styles.studioSection}>
                 <View style={styles.sectionRow}>
                   <Text style={styles.sectionLabel}>Backdrop</Text>
@@ -658,9 +738,24 @@ const styles = StyleSheet.create({
   },
   writeStage: {
     flex: 1,
+    padding: 14,
+    alignItems: 'center',
+  },
+  writeCardFull: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 460,
+  },
+  shufflePill: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.md,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    zIndex: 3,
   },
   cardInputWrap: {
     flex: 1,
@@ -669,9 +764,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
   cardInput: {
-    fontFamily: 'DMSans_700Bold',
     textAlignVertical: 'center',
-    letterSpacing: -0.3,
   },
   cardBottomRow: {
     flexDirection: 'row',
@@ -778,6 +871,29 @@ const styles = StyleSheet.create({
     fontFamily: typography.caption.fontFamily,
     fontSize: 12,
     color: colors.textTertiary,
+  },
+  fontRow: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+  },
+  fontPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  fontPillActive: {
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
+  },
+  fontPillText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  fontPillTextActive: {
+    color: colors.textPrimary,
   },
   swatchRow: {
     paddingHorizontal: spacing.lg,
