@@ -7,8 +7,6 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -23,13 +21,14 @@ import Animated, {
   withSequence,
   withSpring,
 } from 'react-native-reanimated';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { getSwatchColor } from '@/constants/backgrounds';
 import { formatProfilePills } from '@/lib/profileFields';
 import { relativeTime } from '@/lib/postUtils';
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/context/AuthContext';
 import { useChat, type ChatMessage } from '@/hooks/useChat';
+import { useKeyboardAvoidance } from '@/hooks/useKeyboardAvoidance';
 import { blockUser } from '@/hooks/useSafety';
 import { haptics } from '@/lib/haptics';
 import MediaSettingsModal from '@/components/MediaSettingsModal';
@@ -126,6 +125,12 @@ export default function ChatScreen() {
   const [lightboxUri, setLightboxUri] = useState<string | null>(null);
   const [reactingMessageId, setReactingMessageId] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
+  const {
+    containerRef,
+    keyboardVisible,
+    paddingBottom: keyboardPaddingBottom,
+    onContainerLayout,
+  } = useKeyboardAvoidance();
 
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const prevTheirReceiveRef = useRef(theirReceiveEnabled);
@@ -309,9 +314,9 @@ export default function ChatScreen() {
           {isMine ? (
             <Text style={styles.requestSub}>
               {status === 'pending'
-                ? 'Request sent — waiting for them to allow.'
+                ? 'Request sent. Waiting for them to allow.'
                 : status === 'allowed'
-                  ? 'Allowed — you can now send photos.'
+                  ? 'Allowed. You can now send photos.'
                   : 'Declined.'}
             </Text>
           ) : status === 'pending' && !isEnded ? (
@@ -419,9 +424,16 @@ export default function ChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { paddingTop: insets.top }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <View
+      ref={containerRef}
+      onLayout={onContainerLayout}
+      style={[
+        styles.container,
+        {
+          paddingTop: insets.top,
+          paddingBottom: keyboardPaddingBottom,
+        },
+      ]}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -540,7 +552,12 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       ) : (
-        <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <View
+          style={[
+            styles.composer,
+            { paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 10) },
+          ]}
+        >
           <Animated.View style={attachAnimStyle}>
             <Pressable
               style={[
@@ -628,7 +645,7 @@ export default function ChatScreen() {
           }}
         />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -705,8 +722,9 @@ const styles = StyleSheet.create({
   },
   originTime: {
     fontFamily: typography.caption.fontFamily,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.textTertiary,
+    ...tabularNums,
   },
   vibeRow: {
     flexDirection: 'row',

@@ -7,7 +7,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
-  Platform,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -19,8 +18,6 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { haptics } from '@/lib/haptics';
@@ -37,18 +34,15 @@ function FeedPage({
   pageWidth,
   refreshSignal,
   onPressPost,
-  onScrollDirection,
 }: {
   mode: FeedMode;
   pageWidth: number;
   refreshSignal: number;
   onPressPost: (id: string) => void;
-  onScrollDirection: (scrollingDown: boolean) => void;
 }) {
   const { posts, loading, refreshing, loadingMore, error, refresh, silentRefresh, loadMore } =
     useFeed(mode);
   const lastSignalRef = useRef(refreshSignal);
-  const lastYRef = useRef(0);
 
   React.useEffect(() => {
     if (refreshSignal !== lastSignalRef.current) {
@@ -96,19 +90,6 @@ function FeedPage({
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
-        scrollEventThrottle={16}
-        onScroll={(e) => {
-          const y = e.nativeEvent.contentOffset.y;
-          const dy = y - lastYRef.current;
-          if (y < 24) {
-            onScrollDirection(false);
-          } else if (dy > 10) {
-            onScrollDirection(true);
-          } else if (dy < -10) {
-            onScrollDirection(false);
-          }
-          lastYRef.current = y;
-        }}
         renderItem={({ item, index }) => (
           <PostCard
             post={item}
@@ -120,14 +101,14 @@ function FeedPage({
           <View style={styles.center}>
             <Ionicons
               name={mode === 'hot' ? 'flame-outline' : 'moon-outline'}
-              size={38}
+              size={36}
               color={colors.textTertiary}
             />
             <Text style={styles.emptyTitle}>
               {mode === 'hot' ? 'Nothing trending yet' : 'Quiet right now'}
             </Text>
             <Text style={styles.emptySub}>
-              Be the first to drop a confession — tap the + button below.
+              Be the first to drop a confession. Tap + below to write one.
             </Text>
           </View>
         }
@@ -153,26 +134,7 @@ export default function HomeScreen() {
   const pagerRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   const hasMountedRef = useRef(false);
   const scrollX = useSharedValue(0);
-  const fabHidden = useSharedValue(0);
 
-  const handleScrollDirection = useCallback(
-    (scrollingDown: boolean) => {
-      fabHidden.value = scrollingDown
-        ? withTiming(1, { duration: 200 })
-        : withSpring(0, { damping: 16, stiffness: 260 });
-    },
-    [fabHidden],
-  );
-
-  const fabAnimStyle = useAnimatedStyle(() => ({
-    opacity: 1 - fabHidden.value * 0.9,
-    transform: [
-      { translateY: fabHidden.value * 76 },
-      { scale: 1 - fabHidden.value * 0.28 },
-    ],
-  }));
-
-  // Quietly refresh feeds when returning from Composer / PostDetail
   useFocusEffect(
     useCallback(() => {
       if (!hasMountedRef.current) {
@@ -195,7 +157,6 @@ export default function HomeScreen() {
       const clamped = Math.max(0, Math.min(FEED_TABS.length - 1, idx));
       if (clamped !== activeIndex) {
         setActiveIndex(clamped);
-        handleScrollDirection(false);
         haptics.settle();
       }
     },
@@ -206,14 +167,12 @@ export default function HomeScreen() {
     (idx: number) => {
       if (idx === activeIndex) return;
       setActiveIndex(idx);
-      handleScrollDirection(false);
       pagerRef.current?.scrollTo({ x: idx * screenWidth, animated: true });
       haptics.tick();
     },
     [activeIndex, screenWidth],
   );
 
-  // Live sliding active pill tracks finger drag 1:1
   const sliderStyle = useAnimatedStyle(() => {
     const progress = screenWidth > 0 ? scrollX.value / screenWidth : 0;
     const clamped = Math.max(0, Math.min(1, progress));
@@ -247,7 +206,7 @@ export default function HomeScreen() {
             <Ionicons
               name="sparkles"
               size={14}
-              color={activeIndex === 0 ? colors.textPrimary : colors.textSecondary}
+              color={activeIndex === 0 ? '#F5B731' : colors.textTertiary}
             />
             <Text style={[styles.segText, activeIndex === 0 && styles.segTextActive]}>Latest</Text>
           </Pressable>
@@ -261,7 +220,7 @@ export default function HomeScreen() {
             <Ionicons
               name="flame"
               size={14}
-              color={activeIndex === 1 ? colors.accent : colors.textSecondary}
+              color={activeIndex === 1 ? colors.accent : colors.textTertiary}
             />
             <Text style={[styles.segText, activeIndex === 1 && styles.segTextActive]}>Hot</Text>
           </Pressable>
@@ -276,7 +235,7 @@ export default function HomeScreen() {
               You&apos;re <Text style={styles.welcomeName}>{profile.display_name}</Text>
             </Text>
             <Text style={styles.welcomeSub}>
-              Anonymous by default — change your name anytime in Profile.
+              Anonymous by default. Change your name anytime in Profile.
             </Text>
           </View>
           <Pressable
@@ -312,31 +271,14 @@ export default function HomeScreen() {
           pageWidth={screenWidth}
           refreshSignal={refreshSignal}
           onPressPost={handlePressPost}
-          onScrollDirection={handleScrollDirection}
         />
         <FeedPage
           mode="hot"
           pageWidth={screenWidth}
           refreshSignal={refreshSignal}
           onPressPost={handlePressPost}
-          onScrollDirection={handleScrollDirection}
         />
       </Animated.ScrollView>
-
-      {/* Auto-tucking Compose FAB — Home tab only */}
-      <Animated.View style={[styles.fabWrap, fabAnimStyle]}>
-        <Pressable
-          style={styles.fab}
-          onPress={() => {
-            haptics.pop();
-            router.push('/compose');
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Create a new confession"
-        >
-          <Ionicons name="add" size={28} color="#FFFFFF" />
-        </Pressable>
-      </Animated.View>
     </View>
   );
 }
@@ -390,7 +332,7 @@ const styles = StyleSheet.create({
   segText: {
     fontFamily: typography.bodyMed.fontFamily,
     fontSize: 13,
-    color: colors.textSecondary,
+    color: colors.textTertiary,
   },
   segTextActive: {
     color: colors.textPrimary,
@@ -404,7 +346,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
@@ -413,7 +355,7 @@ const styles = StyleSheet.create({
   },
   welcomeTitle: {
     fontFamily: typography.bodyMed.fontFamily,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.textPrimary,
   },
   welcomeName: {
@@ -422,25 +364,25 @@ const styles = StyleSheet.create({
   },
   welcomeSub: {
     fontFamily: typography.caption.fontFamily,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.textSecondary,
     marginTop: 2,
   },
   welcomeEditBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceElevated,
   },
   welcomeEditText: {
-    fontFamily: typography.captionMed.fontFamily,
-    fontSize: 11,
+    fontFamily: typography.meta.fontFamily,
+    fontSize: 12,
     color: colors.textPrimary,
   },
   listContent: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
-    paddingBottom: 96,
+    paddingBottom: 112,
     gap: spacing.sm,
   },
   columnWrap: {
@@ -461,7 +403,7 @@ const styles = StyleSheet.create({
   },
   emptySub: {
     fontFamily: typography.body.fontFamily,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.textSecondary,
     textAlign: 'center',
   },
@@ -474,25 +416,7 @@ const styles = StyleSheet.create({
   },
   retryText: {
     fontFamily: typography.bodyMed.fontFamily,
-    fontSize: 13,
+    fontSize: 14,
     color: colors.textPrimary,
-  },
-  fabWrap: {
-    position: 'absolute',
-    right: spacing.lg,
-    bottom: spacing.lg,
-  },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
   },
 });

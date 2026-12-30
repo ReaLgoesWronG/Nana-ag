@@ -11,7 +11,7 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { useProfile } from '@/context/AuthContext';
 import { useUserChats, type ChatListItem } from '@/hooks/useUserChats';
 import { relativeTime } from '@/lib/postUtils';
@@ -128,7 +128,7 @@ export default function ChatsScreen() {
           data={displayed}
           keyExtractor={(item) => item.id}
           renderItem={renderRow}
-          contentContainerStyle={displayed.length === 0 ? { flex: 1 } : { paddingBottom: spacing.xl }}
+          contentContainerStyle={displayed.length === 0 ? { flex: 1, paddingBottom: 112 } : { paddingBottom: 112 }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
           }
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   },
   endedChipText: {
     fontFamily: typography.captionMed.fontFamily,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.textSecondary,
   },
   time: {
@@ -252,6 +252,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.caption.fontFamily,
     fontSize: 11,
     color: colors.textSecondary,
+    ...tabularNums,
   },
   preview: {
     fontFamily: typography.body.fontFamily,

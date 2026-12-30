@@ -5,6 +5,7 @@ import {
   TextInput,
   ScrollView,
   Pressable,
+  Modal,
   StyleSheet,
   ActivityIndicator,
   Alert,
@@ -14,7 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { useAuth, useProfile } from '@/context/AuthContext';
 import {
   AGE_RANGE_OPTIONS,
@@ -30,6 +31,10 @@ import {
 import { supabase } from '@/lib/supabase';
 import { haptics } from '@/lib/haptics';
 
+type PickerField = 'age' | 'gender' | 'zodiac' | 'mbti' | null;
+
+type PickerOption = { value: string; label: string };
+
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -41,6 +46,7 @@ export default function EditProfileScreen() {
   const [ageRange, setAgeRange] = useState<AgeRangeType | null>(profile?.age_range ?? null);
   const [zodiac, setZodiac] = useState<ZodiacType | null>(profile?.zodiac ?? null);
   const [mbti, setMbti] = useState<MbtiType | null>(profile?.myers_briggs ?? null);
+  const [activePicker, setActivePicker] = useState<PickerField>(null);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
 
@@ -50,10 +56,14 @@ export default function EditProfileScreen() {
   const ageLockDays = profile.age_range ? cooldownDaysRemaining(profile.age_range_updated_at) : 0;
   const zodiacLockDays = profile.zodiac ? cooldownDaysRemaining(profile.zodiac_updated_at) : 0;
 
+  const ageLabel = AGE_RANGE_OPTIONS.find((o) => o.value === ageRange)?.label ?? null;
+  const genderLabel = GENDER_OPTIONS.find((o) => o.value === gender)?.label ?? null;
+  const zodiacLabel = ZODIAC_OPTIONS.find((o) => o.value === zodiac)?.label ?? null;
+
   const handleSave = async () => {
     const trimmed = displayName.trim();
     if (trimmed.length < 2 || trimmed.length > 30) {
-      Alert.alert('Invalid name', 'Display name must be 2–30 characters.');
+      Alert.alert('Invalid name', 'Display name must be 2 to 30 characters.');
       return;
     }
 
@@ -83,6 +93,105 @@ export default function EditProfileScreen() {
     }
   };
 
+  const getPickerConfig = (): {
+    title: string;
+    subtitle: string;
+    options: PickerOption[];
+    selected: string | null;
+    onSelect: (val: string | null) => void;
+    compactGrid?: boolean;
+  } | null => {
+    if (activePicker === 'age') {
+      return {
+        title: 'Age range',
+        subtitle: 'Has a 7-day cooldown after saving.',
+        options: AGE_RANGE_OPTIONS,
+        selected: ageRange,
+        onSelect: (v) => setAgeRange(v as AgeRangeType | null),
+      };
+    }
+    if (activePicker === 'gender') {
+      return {
+        title: 'Gender',
+        subtitle: 'Has a 7-day cooldown after saving.',
+        options: GENDER_OPTIONS,
+        selected: gender,
+        onSelect: (v) => setGender(v as GenderType | null),
+      };
+    }
+    if (activePicker === 'zodiac') {
+      return {
+        title: 'Zodiac',
+        subtitle: 'Has a 7-day cooldown after saving.',
+        options: ZODIAC_OPTIONS,
+        selected: zodiac,
+        onSelect: (v) => setZodiac(v as ZodiacType | null),
+        compactGrid: true,
+      };
+    }
+    if (activePicker === 'mbti') {
+      return {
+        title: 'Personality (MBTI)',
+        subtitle: 'Editable anytime, no cooldown.',
+        options: MBTI_OPTIONS.map((m) => ({ value: m, label: m })),
+        selected: mbti,
+        onSelect: (v) => setMbti(v as MbtiType | null),
+        compactGrid: true,
+      };
+    }
+    return null;
+  };
+
+  const pickerConfig = getPickerConfig();
+
+  const renderPickerRow = ({
+    label,
+    value,
+    lockDays,
+    field,
+    isLast = false,
+  }: {
+    label: string;
+    value: string | null;
+    lockDays: number;
+    field: Exclude<PickerField, null>;
+    isLast?: boolean;
+  }) => {
+    const locked = lockDays > 0;
+    return (
+      <Pressable
+        style={({ pressed }) => [
+          styles.pickerRow,
+          !isLast && styles.pickerRowBorder,
+          pressed && !locked && styles.pickerRowPressed,
+          locked && { opacity: 0.55 },
+        ]}
+        disabled={locked}
+        onPress={() => {
+          haptics.tick();
+          setActivePicker(field);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value ?? 'Not set'}`}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowLabel}>{label}</Text>
+          {locked && <Text style={styles.rowLock}>Locked for {lockDays}d</Text>}
+        </View>
+
+        <Text style={[styles.rowValue, !value && styles.rowValueEmpty]}>
+          {value ?? 'Not set'}
+        </Text>
+
+        <Ionicons
+          name={locked ? 'lock-closed-outline' : 'chevron-forward'}
+          size={16}
+          color={colors.textTertiary}
+        />
+      </Pressable>
+    );
+  };
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { paddingTop: insets.top }]}
@@ -102,7 +211,7 @@ export default function EditProfileScreen() {
           {saving ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Text style={styles.headerSaveText}>{savedBanner ? 'Saved!' : 'Save'}</Text>
+            <Text style={styles.headerSaveText}>{savedBanner ? 'Saved' : 'Save'}</Text>
           )}
         </Pressable>
       </View>
@@ -121,117 +230,121 @@ export default function EditProfileScreen() {
             onChangeText={setDisplayName}
             maxLength={30}
             placeholder="Your anonymous handle"
-            placeholderTextColor={colors.textSecondary}
+            placeholderTextColor={colors.textTertiary}
           />
           <Text style={styles.hint}>Editable anytime, no cooldown.</Text>
         </View>
 
-        {/* Vibe Tags */}
-        <Text style={styles.sectionTitle}>Chat vibe tags (optional)</Text>
-        <View style={styles.card}>
-          <Text style={styles.hintTop}>
-            Shown quietly in 1:1 chats as icebreakers — never displayed on public feed cards. Tap a
-            selected chip again to clear it.
-          </Text>
-
-          <Text style={styles.subLabel}>
-            Age range{ageLockDays > 0 ? ` · Locked ${ageLockDays}d` : ''}
-          </Text>
-          <View style={styles.chipWrap}>
-            {AGE_RANGE_OPTIONS.map((opt) => {
-              const active = ageRange === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  disabled={ageLockDays > 0}
-                  onPress={() => {
-                    haptics.tick();
-                    setAgeRange(active ? null : opt.value);
-                  }}
-                  style={[
-                    styles.chip,
-                    active && styles.chipActive,
-                    ageLockDays > 0 && styles.chipDisabled,
-                  ]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.subLabel}>
-            Gender{genderLockDays > 0 ? ` · Locked ${genderLockDays}d` : ''}
-          </Text>
-          <View style={styles.chipWrap}>
-            {GENDER_OPTIONS.map((opt) => {
-              const active = gender === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  disabled={genderLockDays > 0}
-                  onPress={() => {
-                    haptics.tick();
-                    setGender(active ? null : opt.value);
-                  }}
-                  style={[
-                    styles.chip,
-                    active && styles.chipActive,
-                    genderLockDays > 0 && styles.chipDisabled,
-                  ]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.subLabel}>
-            Zodiac{zodiacLockDays > 0 ? ` · Locked ${zodiacLockDays}d` : ''}
-          </Text>
-          <View style={styles.chipWrap}>
-            {ZODIAC_OPTIONS.map((opt) => {
-              const active = zodiac === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  disabled={zodiacLockDays > 0}
-                  onPress={() => {
-                    haptics.tick();
-                    setZodiac(active ? null : opt.value);
-                  }}
-                  style={[
-                    styles.chip,
-                    active && styles.chipActive,
-                    zodiacLockDays > 0 && styles.chipDisabled,
-                  ]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.subLabel}>Personality (MBTI · editable anytime)</Text>
-          <View style={styles.chipWrap}>
-            {MBTI_OPTIONS.map((opt) => {
-              const active = mbti === opt;
-              return (
-                <Pressable
-                  key={opt}
-                  onPress={() => {
-                    haptics.tick();
-                    setMbti(active ? null : opt);
-                  }}
-                  style={[styles.chip, active && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        {/* Vibe Tags as 4 calm picker rows */}
+        <Text style={styles.sectionTitle}>Chat vibe tags</Text>
+        <Text style={styles.sectionSubtitle}>
+          Shown quietly in 1:1 chats as icebreakers. Never displayed on public feed cards.
+        </Text>
+        <View style={styles.pickerCard}>
+          {renderPickerRow({
+            label: 'Age range',
+            value: ageLabel,
+            lockDays: ageLockDays,
+            field: 'age',
+          })}
+          {renderPickerRow({
+            label: 'Gender',
+            value: genderLabel,
+            lockDays: genderLockDays,
+            field: 'gender',
+          })}
+          {renderPickerRow({
+            label: 'Zodiac',
+            value: zodiacLabel,
+            lockDays: zodiacLockDays,
+            field: 'zodiac',
+          })}
+          {renderPickerRow({
+            label: 'Personality (MBTI)',
+            value: mbti,
+            lockDays: 0,
+            field: 'mbti',
+            isLast: true,
+          })}
         </View>
       </ScrollView>
+
+      {/* Centered selection modal */}
+      <Modal
+        visible={Boolean(pickerConfig)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setActivePicker(null)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setActivePicker(null)}>
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            {pickerConfig && (
+              <>
+                <View style={styles.modalHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalTitle}>{pickerConfig.title}</Text>
+                    <Text style={styles.modalSub}>{pickerConfig.subtitle}</Text>
+                  </View>
+                  <Pressable onPress={() => setActivePicker(null)} hitSlop={8}>
+                    <Ionicons name="close" size={20} color={colors.textSecondary} />
+                  </Pressable>
+                </View>
+
+                <ScrollView
+                  style={styles.modalScroll}
+                  contentContainerStyle={
+                    pickerConfig.compactGrid ? styles.modalGrid : styles.modalList
+                  }
+                  showsVerticalScrollIndicator={false}
+                >
+                  {pickerConfig.options.map((opt) => {
+                    const active = pickerConfig.selected === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        style={[
+                          pickerConfig.compactGrid ? styles.gridOption : styles.listOption,
+                          active && styles.optionActive,
+                        ]}
+                        onPress={() => {
+                          haptics.tick();
+                          pickerConfig.onSelect(active ? null : opt.value);
+                          setActivePicker(null);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && styles.optionTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        {!pickerConfig.compactGrid && active && (
+                          <Ionicons name="checkmark" size={16} color={colors.accent} />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                {pickerConfig.selected && (
+                  <Pressable
+                    style={styles.clearBtn}
+                    onPress={() => {
+                      haptics.tick();
+                      pickerConfig.onSelect(null);
+                      setActivePicker(null);
+                    }}
+                  >
+                    <Text style={styles.clearBtnText}>Clear selection</Text>
+                  </Pressable>
+                )}
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -273,19 +386,62 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   sectionTitle: {
-    fontFamily: typography.captionMed.fontFamily,
-    fontSize: 11,
+    fontFamily: typography.subhead.fontFamily,
+    fontSize: 13,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs + 2,
+  },
+  sectionSubtitle: {
+    fontFamily: typography.caption.fontFamily,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textTertiary,
+    marginBottom: spacing.sm + 2,
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     padding: spacing.lg,
-    marginBottom: spacing.sm,
+  },
+  pickerCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 15,
+    gap: spacing.sm,
+  },
+  pickerRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  pickerRowPressed: {
+    backgroundColor: colors.surfaceElevated,
+  },
+  rowLabel: {
+    fontFamily: typography.bodyMed.fontFamily,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  rowLock: {
+    marginTop: 2,
+    fontFamily: typography.caption.fontFamily,
+    fontSize: 11,
+    color: colors.textTertiary,
+    ...tabularNums,
+  },
+  rowValue: {
+    fontFamily: typography.bodyMed.fontFamily,
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  rowValueEmpty: {
+    color: colors.textTertiary,
   },
   input: {
     backgroundColor: colors.background,
@@ -302,48 +458,96 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     fontFamily: typography.caption.fontFamily,
     fontSize: 12,
-    color: colors.textSecondary,
+    color: colors.textTertiary,
   },
-  hintTop: {
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  modalCard: {
+    width: '100%',
+    maxHeight: '72%',
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  modalTitle: {
+    fontFamily: typography.headline.fontFamily,
+    fontSize: 17,
+    color: colors.textPrimary,
+  },
+  modalSub: {
+    marginTop: 2,
     fontFamily: typography.caption.fontFamily,
     fontSize: 12,
-    lineHeight: 17,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
   },
-  subLabel: {
-    fontFamily: typography.captionMed.fontFamily,
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs + 2,
+  modalScroll: {
+    maxHeight: 320,
   },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  modalList: {
     gap: 6,
   },
-  chip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
+  modalGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  listOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
     backgroundColor: colors.background,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  chipActive: {
+  gridOption: {
+    width: '31%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  optionActive: {
     backgroundColor: colors.accentSoft,
     borderColor: colors.accent,
   },
-  chipDisabled: {
-    opacity: 0.45,
-  },
-  chipText: {
-    fontFamily: typography.captionMed.fontFamily,
-    fontSize: 12,
+  optionText: {
+    fontFamily: typography.bodyMed.fontFamily,
+    fontSize: 13,
     color: colors.textSecondary,
   },
-  chipTextActive: {
+  optionTextActive: {
     color: colors.textPrimary,
+  },
+  clearBtn: {
+    marginTop: spacing.md,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+  },
+  clearBtnText: {
+    fontFamily: typography.bodyMed.fontFamily,
+    fontSize: 13,
+    color: colors.textSecondary,
   },
 });

@@ -11,7 +11,7 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { useProfile } from '@/context/AuthContext';
 import { formatProfilePills } from '@/lib/profileFields';
 import { supabase } from '@/lib/supabase';
@@ -112,7 +112,7 @@ export default function ProfileScreen() {
             </View>
 
             <Text style={styles.nameHint}>
-              Your anonymous handle — editable anytime in Settings.
+              Your anonymous handle. Editable anytime.
             </Text>
 
             {vibePills.length > 0 ? (
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.xxl,
+    paddingBottom: 112,
     gap: spacing.sm,
   },
   columnWrap: {
@@ -291,6 +291,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.caption.fontFamily,
     fontSize: 12,
     color: colors.textSecondary,
+    ...tabularNums,
   },
   empty: {
     paddingVertical: spacing.xxl,

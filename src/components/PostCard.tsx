@@ -17,18 +17,18 @@ import CardSurface from './CardSurface';
 import ParallaxCardText from './ParallaxCardText';
 import RollingCounter from './RollingCounter';
 import { shouldUseDarkInk } from '@/constants/backgrounds';
-import { radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { relativeTime, scaleFontSize, type Post } from '@/lib/postUtils';
 
 const COLUMN_GAP = spacing.sm;
 const HORIZONTAL_PADDING = spacing.md;
-const FOOTER_HEIGHT = 42;
+const FOOTER_HEIGHT = 40;
 
 type Props = {
   post: Post;
   fullWidth?: boolean;
+  hideFooter?: boolean;
   interactiveTilt?: boolean;
-  /** Optional grid index for subtle staggered fade-in entrance */
   enteringIndex?: number;
   onPress?: () => void;
 };
@@ -36,18 +36,21 @@ type Props = {
 export default function PostCard({
   post,
   fullWidth = false,
+  hideFooter,
   interactiveTilt = false,
   enteringIndex,
   onPress,
 }: Props) {
   const { width: screenWidth } = useWindowDimensions();
   const pressScale = useSharedValue(1);
+  const showFooter = !(hideFooter ?? fullWidth);
 
   const cardWidth = fullWidth
     ? screenWidth - spacing.lg * 2
     : (screenWidth - HORIZONTAL_PADDING * 2 - COLUMN_GAP) / 2;
 
-  const cardHeight = fullWidth ? cardWidth * 1.18 : cardWidth * 1.48;
+  // Compact hero ratio on Post Detail (no redundant footer bar) so replies peek above the fold
+  const cardHeight = fullWidth ? cardWidth * 0.88 : cardWidth * 1.46;
   const variant = fullWidth ? 'hero' : 'grid';
   const fontSize = scaleFontSize(post.content.length, variant);
   const shade = post.card_shade ?? 'vivid';
@@ -61,11 +64,11 @@ export default function PostCard({
     transform: [{ scale: pressScale.value }],
   }));
 
-  const badgeBg = isLight ? 'rgba(20, 17, 15, 0.12)' : 'rgba(0, 0, 0, 0.45)';
-  const badgeFg = isLight ? '#14110F' : 'rgba(255, 255, 255, 0.92)';
-  const footerBg = isLight ? 'rgba(20, 17, 15, 0.1)' : 'rgba(0, 0, 0, 0.56)';
+  const badgeBg = isLight ? 'rgba(20, 17, 15, 0.12)' : 'rgba(0, 0, 0, 0.44)';
+  const badgeFg = isLight ? '#14110F' : 'rgba(255, 255, 255, 0.94)';
+  const footerBg = isLight ? 'rgba(20, 17, 15, 0.09)' : 'rgba(0, 0, 0, 0.54)';
   const footerPrimary = isLight ? '#14110F' : '#FFFFFF';
-  const footerMuted = isLight ? 'rgba(20, 17, 15, 0.6)' : 'rgba(255, 255, 255, 0.65)';
+  const footerMuted = isLight ? 'rgba(20, 17, 15, 0.65)' : 'rgba(255, 255, 255, 0.72)';
 
   const cardBody = (
     <CardSurface
@@ -78,30 +81,27 @@ export default function PostCard({
       borderRadius={radius.card}
       style={{ width: cardWidth, height: cardHeight }}
     >
-      {/* Top micro-badges */}
-      <View style={styles.topRow}>
-        {post.is_sensitive && (
-          <View style={[styles.microBadge, { backgroundColor: badgeBg }]}>
-            <Text style={[styles.microBadgeText, { color: badgeFg }]}>18+</Text>
-          </View>
-        )}
-        {!post.allow_dms && (
-          <View style={[styles.microBadge, { backgroundColor: badgeBg }]}>
-            <Ionicons name="lock-closed-outline" size={10} color={badgeFg} />
-          </View>
-        )}
-        {post.card_finish !== 'matte' && (
-          <View style={[styles.microBadge, styles.finishBadge, { backgroundColor: badgeBg }]}>
-            <Ionicons name="sparkles" size={10} color={badgeFg} />
-          </View>
-        )}
-      </View>
+      {/* Minimal status pill only when needed (11px floor, no sparkle clutter) */}
+      {(post.is_sensitive || !post.allow_dms) && (
+        <View style={styles.topRow}>
+          {post.is_sensitive && (
+            <View style={[styles.microBadge, { backgroundColor: badgeBg }]}>
+              <Text style={[styles.microBadgeText, { color: badgeFg }]}>18+</Text>
+            </View>
+          )}
+          {!post.allow_dms && (
+            <View style={[styles.microBadge, { backgroundColor: badgeBg }]}>
+              <Ionicons name="lock-closed-outline" size={11} color={badgeFg} />
+            </View>
+          )}
+        </View>
+      )}
 
-      {/* 3D Floating Typography */}
+      {/* Centered confession typography */}
       <View style={[styles.contentArea, fullWidth && styles.contentAreaHero]}>
         <ParallaxCardText
           fontSize={fontSize}
-          lineHeight={fontSize * (fullWidth ? 1.3 : 1.36)}
+          lineHeight={fontSize * (fullWidth ? 1.28 : 1.35)}
           numberOfLines={fullWidth ? undefined : 9}
           variant={variant}
         >
@@ -109,28 +109,30 @@ export default function PostCard({
         </ParallaxCardText>
       </View>
 
-      {/* Adaptive Bottom Stats Footer */}
-      <View style={[styles.footer, { backgroundColor: footerBg }]}>
-        <View style={styles.footerMeta}>
-          <View style={styles.statGroup}>
-            <Ionicons name="heart" size={11} color={footerPrimary} />
-            <RollingCounter
-              value={post.like_count}
-              style={[styles.footerStat, { color: footerPrimary }]}
-            />
+      {/* Adaptive bottom stats footer on feed cards (hidden on Post Detail hero to avoid duplicating the action bar) */}
+      {showFooter && (
+        <View style={[styles.footer, { backgroundColor: footerBg }]}>
+          <View style={styles.footerMeta}>
+            <View style={styles.statGroup}>
+              <Ionicons name="heart" size={12} color={footerPrimary} />
+              <RollingCounter
+                value={post.like_count}
+                style={[styles.footerStat, { color: footerPrimary }]}
+              />
+            </View>
+            <View style={styles.statGroup}>
+              <Ionicons name="chatbubble" size={11} color={footerPrimary} />
+              <RollingCounter
+                value={post.reply_count}
+                style={[styles.footerStat, { color: footerPrimary }]}
+              />
+            </View>
+            <Text style={[styles.footerTime, tabularNums, { color: footerMuted }]}>
+              {relativeTime(post.created_at)}
+            </Text>
           </View>
-          <View style={styles.statGroup}>
-            <Ionicons name="chatbubble" size={10} color={footerPrimary} />
-            <RollingCounter
-              value={post.reply_count}
-              style={[styles.footerStat, { color: footerPrimary }]}
-            />
-          </View>
-          <Text style={[styles.footerTime, { color: footerMuted }]}>
-            {relativeTime(post.created_at)}
-          </Text>
         </View>
-      </View>
+      )}
     </CardSurface>
   );
 
@@ -138,7 +140,7 @@ export default function PostCard({
 
   const entering =
     typeof enteringIndex === 'number'
-      ? FadeInDown.delay(Math.min(enteringIndex, 8) * 38).duration(280)
+      ? FadeInDown.delay(Math.min(enteringIndex, 8) * 38).duration(260)
       : undefined;
 
   return (
@@ -167,26 +169,22 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: spacing.sm + 2,
     left: spacing.sm + 2,
-    right: spacing.sm + 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     zIndex: 2,
   },
   microBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
   },
-  finishBadge: {
-    marginLeft: 'auto',
-  },
   microBadgeText: {
     fontFamily: typography.captionMed.fontFamily,
-    fontSize: 9,
-    letterSpacing: 0.4,
+    fontSize: 11,
+    lineHeight: 13,
   },
   contentArea: {
     flex: 1,
@@ -197,8 +195,7 @@ const styles = StyleSheet.create({
   },
   contentAreaHero: {
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.lg,
+    paddingVertical: spacing.xl,
   },
   footer: {
     height: FOOTER_HEIGHT,
@@ -217,11 +214,11 @@ const styles = StyleSheet.create({
   },
   footerStat: {
     fontFamily: typography.captionMed.fontFamily,
-    fontSize: typography.caption.size,
+    fontSize: 12,
   },
   footerTime: {
     fontFamily: typography.caption.fontFamily,
-    fontSize: typography.caption.size,
+    fontSize: 11,
     marginLeft: 'auto',
   },
 });
