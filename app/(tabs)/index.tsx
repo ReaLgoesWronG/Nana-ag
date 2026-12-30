@@ -298,10 +298,10 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderSubtle,
   },
   brand: {
-    fontFamily: typography.display.fontFamily,
-    fontSize: 24,
+    fontFamily: 'BricolageGrotesque_700Bold',
+    fontSize: 25,
     color: colors.accent,
-    letterSpacing: -1,
+    letterSpacing: -0.9,
   },
   segment: {
     position: 'relative',

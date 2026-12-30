@@ -29,6 +29,15 @@ const BLOCKED_PATTERNS: { regex: RegExp; message: string }[] = [
   },
 ];
 
+const ALLOWED_CARD_FONTS = new Set([
+  "bricolage",
+  "dm_sans",
+  "nunito",
+  "lora",
+  "jetbrains_mono",
+  "playpen",
+]);
+
 // Lightweight heuristic fallback to auto-tag mature/spicy text when OpenAI key is not configured
 const SENSITIVE_HINT_REGEX =
   /\b(nsfw|nudes?|sex(?:ual|ting)?|hookup|horny|kink|fetish|one\s+night\s+stand|fwb|affair|cheating|suicid(?:e|al)|self[- ]?harm)\b/i;
@@ -111,6 +120,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const isSensitive = Boolean(body?.is_sensitive) || autoSensitive;
+    const cardFont =
+      typeof body?.card_font === "string" && ALLOWED_CARD_FONTS.has(body.card_font)
+        ? body.card_font
+        : "bricolage";
 
     // 3. Insert post via user's own JWT (full RLS + Postgres triggers enforced!)
     const { data: post, error: insertErr } = await userClient
@@ -124,6 +137,7 @@ Deno.serve(async (req: Request) => {
         background_value: body?.background_value ?? JSON.stringify(["#1C1C1E", "#2D1B69"]),
         card_finish: body?.card_finish ?? "matte",
         card_shade: body?.card_shade ?? "vivid",
+        card_font: cardFont,
         location_label: body?.location_label ?? null,
         allow_dms: body?.allow_dms ?? true,
         is_sensitive: isSensitive,

@@ -17,6 +17,7 @@ import CardSurface from './CardSurface';
 import ParallaxCardText from './ParallaxCardText';
 import RollingCounter from './RollingCounter';
 import { shouldUseDarkInk } from '@/constants/backgrounds';
+import { getCardFontSpec } from '@/constants/cardFonts';
 import { radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { relativeTime, scaleFontSize, type Post } from '@/lib/postUtils';
 
@@ -52,7 +53,8 @@ export default function PostCard({
   // Compact hero ratio on Post Detail (no redundant footer bar) so replies peek above the fold
   const cardHeight = fullWidth ? cardWidth * 0.88 : cardWidth * 1.46;
   const variant = fullWidth ? 'hero' : 'grid';
-  const fontSize = scaleFontSize(post.content.length, variant);
+  const fontSpec = getCardFontSpec(post.card_font);
+  const fontSize = Math.round(scaleFontSize(post.content.length, variant) * fontSpec.scale * 10) / 10;
   const shade = post.card_shade ?? 'vivid';
 
   const isLight = useMemo(
@@ -101,7 +103,9 @@ export default function PostCard({
       <View style={[styles.contentArea, fullWidth && styles.contentAreaHero]}>
         <ParallaxCardText
           fontSize={fontSize}
-          lineHeight={fontSize * (fullWidth ? 1.28 : 1.35)}
+          lineHeight={fontSize * fontSpec.lineHeightMult}
+          fontFamily={fontSpec.fontFamily}
+          letterSpacing={fontSpec.letterSpacing}
           numberOfLines={fullWidth ? undefined : 9}
           variant={variant}
         >
