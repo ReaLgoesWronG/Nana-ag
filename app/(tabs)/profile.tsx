@@ -2,21 +2,27 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  FlatList,
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  RefreshControl,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
 import { useProfile } from '@/context/AuthContext';
 import { formatProfilePills } from '@/lib/profileFields';
 import { supabase } from '@/lib/supabase';
 import type { Post } from '@/lib/postUtils';
 import PostCard from '@/components/PostCard';
+import ShufflingCardsPTR from '@/components/ShufflingCardsPTR';
+import SoftVeilHeader, {
+  HEADER_ROW_HEIGHT,
+  SMOKED_PILL_BG,
+  SMOKED_PILL_BORDER,
+} from '@/components/SoftVeilHeader';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -26,6 +32,9 @@ export default function ProfileScreen() {
   const [myPosts, setMyPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const topPadding = insets.top + HEADER_ROW_HEIGHT + 8;
+  const ptrTopOffset = insets.top + HEADER_ROW_HEIGHT - 2;
 
   const loadMyPosts = useCallback(
     async (isRefresh = false) => {
@@ -60,93 +69,101 @@ export default function ProfileScreen() {
   const vibePills = formatProfilePills(profile);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Top bar with reachable settings gear */}
-      <View style={styles.topBar}>
-        <Text style={styles.screenTitle}>Profile</Text>
-        <Pressable
-          style={styles.gearBtn}
-          onPress={() => router.push('/settings')}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Open settings"
-        >
-          <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
-        </Pressable>
-      </View>
-
-      <FlatList
-        data={myPosts}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        columnWrapperStyle={styles.columnWrap}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => loadMyPosts(true)}
-            tintColor={colors.accent}
-          />
-        }
-        ListHeaderComponent={
-          <View style={styles.profileCard}>
-            <View style={styles.nameRow}>
-              <Text style={styles.displayName} numberOfLines={1}>
-                {profile.display_name}
-              </Text>
-              {profile.is_founder && (
-                <View style={styles.founderBadge}>
-                  <Ionicons name="sparkles" size={11} color="#FFD700" />
-                  <Text style={styles.founderText}>Founder</Text>
-                </View>
-              )}
-              <Pressable
-                style={styles.editProfileBtn}
-                onPress={() => router.push('/edit-profile')}
-                hitSlop={8}
-              >
-                <Ionicons name="pencil" size={13} color={colors.textPrimary} />
-                <Text style={styles.editProfileBtnText}>Edit</Text>
-              </Pressable>
-            </View>
-
-            <Text style={styles.nameHint}>
-              Your anonymous handle. Editable anytime.
-            </Text>
-
-            {vibePills.length > 0 ? (
-              <View style={styles.pillsWrap}>
-                {vibePills.map((pill) => (
-                  <View key={pill} style={styles.vibePill}>
-                    <Text style={styles.vibePillText}>{pill}</Text>
+    <View style={styles.container}>
+      <ShufflingCardsPTR
+        refreshing={refreshing}
+        onRefresh={() => loadMyPosts(true)}
+        topOffset={ptrTopOffset}
+        refreshingLabel="Refreshing your cards..."
+      >
+        {({ nativeGesture, onScroll }) => (
+          <GestureDetector gesture={nativeGesture}>
+            <Animated.FlatList
+              data={myPosts}
+              keyExtractor={(item) => item.id}
+              numColumns={2}
+              scrollEventThrottle={16}
+              onScroll={onScroll}
+              columnWrapperStyle={styles.columnWrap}
+              contentContainerStyle={[styles.listContent, { paddingTop: topPadding }]}
+              showsVerticalScrollIndicator={false}
+              ListHeaderComponent={
+                <View style={styles.profileCard}>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.displayName} numberOfLines={1}>
+                      {profile.display_name}
+                    </Text>
+                    {profile.is_founder && (
+                      <View style={styles.founderBadge}>
+                        <Ionicons name="sparkles" size={11} color="#FFD700" />
+                        <Text style={styles.founderText}>Founder</Text>
+                      </View>
+                    )}
+                    <Pressable
+                      style={styles.editProfileBtn}
+                      onPress={() => router.push('/edit-profile')}
+                      hitSlop={8}
+                    >
+                      <Ionicons name="pencil" size={13} color={colors.textPrimary} />
+                      <Text style={styles.editProfileBtnText}>Edit</Text>
+                    </Pressable>
                   </View>
-                ))}
-              </View>
-            ) : (
-              <Pressable style={styles.addVibeBtn} onPress={() => router.push('/edit-profile')}>
-                <Ionicons name="add-circle-outline" size={16} color={colors.accent} />
-                <Text style={styles.addVibeText}>Add optional vibe tags for private chats</Text>
-              </Pressable>
-            )}
 
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>My confessions</Text>
-              <Text style={styles.sectionCount}>{myPosts.length}</Text>
-            </View>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <PostCard post={item} onPress={() => router.push(`/post/${item.id}`)} />
+                  <Text style={styles.nameHint}>
+                    Your anonymous handle. Editable anytime.
+                  </Text>
+
+                  {vibePills.length > 0 ? (
+                    <View style={styles.pillsWrap}>
+                      {vibePills.map((pill) => (
+                        <View key={pill} style={styles.vibePill}>
+                          <Text style={styles.vibePillText}>{pill}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Pressable style={styles.addVibeBtn} onPress={() => router.push('/edit-profile')}>
+                      <Ionicons name="add-circle-outline" size={16} color={colors.accent} />
+                      <Text style={styles.addVibeText}>Add optional vibe tags for private chats</Text>
+                    </Pressable>
+                  )}
+
+                  <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>My confessions</Text>
+                    <Text style={styles.sectionCount}>{myPosts.length}</Text>
+                  </View>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <PostCard post={item} onPress={() => router.push(`/post/${item.id}`)} />
+              )}
+              ListEmptyComponent={
+                loading ? (
+                  <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.xxl }} />
+                ) : (
+                  <View style={styles.empty}>
+                    <Text style={styles.emptyText}>You haven&apos;t posted a confession yet.</Text>
+                  </View>
+                )
+              }
+            />
+          </GestureDetector>
         )}
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.xxl }} />
-          ) : (
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>You haven&apos;t posted a confession yet.</Text>
-            </View>
-          )
+      </ShufflingCardsPTR>
+
+      {/* Editorial Soft Veil Header with Smoked73 Settings Gear */}
+      <SoftVeilHeader
+        left={<Text style={styles.screenTitle}>Profile</Text>}
+        right={
+          <Pressable
+            style={styles.gearBtn}
+            onPress={() => router.push('/settings')}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+          >
+            <Ionicons name="settings-outline" size={20} color={colors.textPrimary} />
+          </Pressable>
         }
       />
     </View>
@@ -158,25 +175,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
   screenTitle: {
     fontFamily: typography.headline.fontFamily,
     fontSize: 22,
     color: colors.textPrimary,
+    textShadowColor: 'rgba(0, 0, 0, 0.72)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 10,
   },
   gearBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colors.surface,
+    backgroundColor: SMOKED_PILL_BG,
+    borderWidth: 1,
+    borderColor: SMOKED_PILL_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 5,
   },
   listContent: {
     paddingHorizontal: spacing.md,

@@ -29,6 +29,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { colors, radius, typography } from '@/constants/theme';
 import { haptics } from '@/lib/haptics';
+import { emitTabReselect } from '@/lib/tabEvents';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -287,18 +288,22 @@ export default function FloatingCradledTabBar({
     const route = state.routes.find((r) => r.name === routeName);
     if (!route) return;
     haptics.tick();
+    const isFocused = activeRouteName === routeName;
+    if (isFocused) {
+      emitTabReselect(routeName);
+      return;
+    }
     if (navigateToTab) {
       navigateToTab(route.key);
       return;
     }
-    const isFocused = activeRouteName === routeName;
     if (navigation) {
       const event = navigation.emit({
         type: 'tabPress',
         target: route.key,
         canPreventDefault: true,
       });
-      if (!isFocused && !event.defaultPrevented) {
+      if (!event.defaultPrevented) {
         navigation.navigate(route.name, route.params);
       }
     }
@@ -367,8 +372,8 @@ export default function FloatingCradledTabBar({
             </LinearGradient>
           </Defs>
 
-          {/* Smoked translucent obsidian surface */}
-          <Path d={pillPath} fill="rgba(16, 16, 20, 0.87)" />
+          {/* Smoked translucent obsidian surface (harmonized with top Smoked73 pills) */}
+          <Path d={pillPath} fill="rgba(16, 16, 20, 0.82)" />
 
           {/* Ambient rose light spill clipped cleanly inside the pill */}
           <Rect

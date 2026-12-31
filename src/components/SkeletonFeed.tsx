@@ -13,7 +13,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 const COLUMN_GAP = spacing.sm;
 const HORIZONTAL_PADDING = spacing.md;
 
-export default function SkeletonFeed() {
+export default function SkeletonFeed({ topPadding = spacing.md }: { topPadding?: number }) {
   const { width } = useWindowDimensions();
   const cardWidth = (width - HORIZONTAL_PADDING * 2 - COLUMN_GAP) / 2;
   const cardHeight = cardWidth * 1.48;
@@ -36,7 +36,7 @@ export default function SkeletonFeed() {
   }));
 
   return (
-    <View style={styles.grid}>
+    <View style={[styles.grid, { paddingTop: topPadding }]}>
       {[0, 1, 2, 3, 4, 5].map((idx) => (
         <Animated.View
           key={idx}
