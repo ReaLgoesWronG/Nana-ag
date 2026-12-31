@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { colors, radius, spacing } from '@/constants/theme';
 
-export default function SkeletonChatList() {
+export default function SkeletonChatList({ topPadding = 0 }: { topPadding?: number }) {
   const pulse = useSharedValue(0.35);
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function SkeletonChatList() {
   }));
 
   return (
-    <View style={styles.list}>
+    <View style={[styles.list, { paddingTop: topPadding }]}>
       {[0, 1, 2, 3, 4].map((idx) => (
         <Animated.View key={idx} style={[styles.row, pulseStyle]}>
           <View style={styles.swatch} />

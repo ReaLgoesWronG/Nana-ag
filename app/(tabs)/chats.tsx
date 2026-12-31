@@ -1,21 +1,22 @@
 import React, { useState, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { colors, radius, spacing, tabularNums, typography } from '@/constants/theme';
+import { haptics } from '@/lib/haptics';
 import { useProfile } from '@/context/AuthContext';
 import { useUserChats, type ChatListItem } from '@/hooks/useUserChats';
 import { relativeTime } from '@/lib/postUtils';
 import SkeletonChatList from '@/components/SkeletonChatList';
+import ShufflingCardsPTR from '@/components/ShufflingCardsPTR';
+import SoftVeilHeader, {
+  HEADER_ROW_HEIGHT,
+  SMOKED_PILL_BG,
+  SMOKED_PILL_BORDER,
+} from '@/components/SoftVeilHeader';
 
 type Tab = 'all' | 'favorites' | 'blocked';
 
@@ -30,6 +31,9 @@ export default function ChatsScreen() {
   );
   const hasMountedRef = useRef(false);
 
+  const topPadding = insets.top + HEADER_ROW_HEIGHT + 8;
+  const ptrTopOffset = insets.top + HEADER_ROW_HEIGHT - 2;
+
   useFocusEffect(
     useCallback(() => {
       if (!hasMountedRef.current) {
@@ -41,6 +45,12 @@ export default function ChatsScreen() {
   );
 
   const displayed = tab === 'all' ? chats : tab === 'favorites' ? favorites : blocked;
+
+  const selectTab = (next: Tab) => {
+    if (next === tab) return;
+    haptics.tick();
+    setTab(next);
+  };
 
   const renderRow = ({ item }: { item: ChatListItem }) => (
     <Pressable
@@ -81,72 +91,94 @@ export default function ChatsScreen() {
   );
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Chats</Text>
-      </View>
-
-      <View style={styles.tabs}>
-        <Pressable
-          style={[styles.tabBtn, tab === 'all' && styles.tabBtnActive]}
-          onPress={() => setTab('all')}
-        >
-          <Text style={[styles.tabText, tab === 'all' && styles.tabTextActive]}>
-            All{chats.length > 0 ? ` (${chats.length})` : ''}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[styles.tabBtn, tab === 'favorites' && styles.tabBtnActive]}
-          onPress={() => setTab('favorites')}
-        >
-          <Text style={[styles.tabText, tab === 'favorites' && styles.tabTextActive]}>
-            Favorites{favorites.length > 0 ? ` (${favorites.length})` : ''}
-          </Text>
-        </Pressable>
-
-        {blocked.length > 0 && (
-          <Pressable
-            style={[styles.tabBtn, tab === 'blocked' && styles.tabBtnActive]}
-            onPress={() => setTab('blocked')}
-          >
-            <Text style={[styles.tabText, tab === 'blocked' && styles.tabTextActive]}>
-              Blocked ({blocked.length})
-            </Text>
-          </Pressable>
-        )}
-      </View>
-
+    <View style={styles.container}>
       {loading && displayed.length === 0 ? (
-        <SkeletonChatList />
+        <SkeletonChatList topPadding={topPadding} />
       ) : error ? (
-        <View style={styles.center}>
+        <View style={[styles.center, { paddingTop: topPadding }]}>
           <Text style={styles.emptySub}>{error}</Text>
         </View>
       ) : (
-        <FlatList
-          data={displayed}
-          keyExtractor={(item) => item.id}
-          renderItem={renderRow}
-          contentContainerStyle={displayed.length === 0 ? { flex: 1, paddingBottom: 112 } : { paddingBottom: 112 }}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
-          }
-          ListEmptyComponent={
-            <View style={styles.center}>
-              <Ionicons name="chatbubbles-outline" size={36} color={colors.textTertiary} />
-              <Text style={styles.emptyTitle}>
-                {tab === 'favorites' ? 'No favorite chats yet' : 'No private chats yet'}
-              </Text>
-              <Text style={styles.emptySub}>
-                {tab === 'favorites'
-                  ? 'Star a conversation to pin it here.'
-                  : 'Open any confession or reply and tap Message to start a 1:1 chat.'}
-              </Text>
-            </View>
-          }
-        />
+        <ShufflingCardsPTR
+          refreshing={refreshing}
+          onRefresh={refresh}
+          topOffset={ptrTopOffset}
+          refreshingLabel="Refreshing chats..."
+        >
+          {({ nativeGesture, onScroll }) => (
+            <GestureDetector gesture={nativeGesture}>
+              <Animated.FlatList
+                data={displayed}
+                keyExtractor={(item) => item.id}
+                renderItem={renderRow}
+                scrollEventThrottle={16}
+                onScroll={onScroll}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={[
+                  { paddingTop: topPadding, paddingBottom: 112 },
+                  displayed.length === 0 && { flex: 1 },
+                ]}
+                ListEmptyComponent={
+                  <View style={styles.center}>
+                    <Ionicons name="chatbubbles-outline" size={36} color={colors.textTertiary} />
+                    <Text style={styles.emptyTitle}>
+                      {tab === 'favorites' ? 'No starred chats yet' : 'No private chats yet'}
+                    </Text>
+                    <Text style={styles.emptySub}>
+                      {tab === 'favorites'
+                        ? 'Star a conversation to pin it here.'
+                        : 'Open any confession or reply and tap Message to start a 1:1 chat.'}
+                    </Text>
+                  </View>
+                }
+              />
+            </GestureDetector>
+          )}
+        </ShufflingCardsPTR>
       )}
+
+      {/* Editorial Soft Veil Header with Smoked73 Filter Pill */}
+      <SoftVeilHeader
+        left={<Text style={styles.title}>Chats</Text>}
+        right={
+          <View style={styles.filterPill}>
+            <Pressable
+              style={[styles.filterBtn, tab === 'all' && styles.filterBtnActive]}
+              onPress={() => selectTab('all')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === 'all' }}
+            >
+              <Text style={[styles.filterText, tab === 'all' && styles.filterTextActive]}>
+                All{chats.length > 0 ? ` (${chats.length})` : ''}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.filterBtn, tab === 'favorites' && styles.filterBtnActive]}
+              onPress={() => selectTab('favorites')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === 'favorites' }}
+            >
+              <Text style={[styles.filterText, tab === 'favorites' && styles.filterTextActive]}>
+                Starred{favorites.length > 0 ? ` (${favorites.length})` : ''}
+              </Text>
+            </Pressable>
+
+            {blocked.length > 0 && (
+              <Pressable
+                style={[styles.filterBtn, tab === 'blocked' && styles.filterBtnActive]}
+                onPress={() => selectTab('blocked')}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === 'blocked' }}
+              >
+                <Text style={[styles.filterText, tab === 'blocked' && styles.filterTextActive]}>
+                  Blocked ({blocked.length})
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        }
+      />
     </View>
   );
 }
@@ -156,36 +188,46 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
   title: {
     fontFamily: typography.headline.fontFamily,
     fontSize: 22,
     color: colors.textPrimary,
+    textShadowColor: 'rgba(0, 0, 0, 0.72)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 10,
   },
-  tabs: {
+  filterPill: {
     flexDirection: 'row',
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    gap: spacing.lg,
+    alignItems: 'center',
+    backgroundColor: SMOKED_PILL_BG,
+    borderWidth: 1,
+    borderColor: SMOKED_PILL_BORDER,
+    borderRadius: radius.pill,
+    padding: 3,
+    gap: 2,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 5,
   },
-  tabBtn: {
-    paddingBottom: spacing.sm + 2,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+  filterBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
   },
-  tabBtnActive: {
-    borderBottomColor: colors.accent,
+  filterBtnActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
-  tabText: {
+  filterText: {
     fontFamily: typography.bodyMed.fontFamily,
-    fontSize: 14,
-    color: colors.textSecondary,
+    fontSize: 12,
+    color: colors.textTertiary,
+    ...tabularNums,
   },
-  tabTextActive: {
+  filterTextActive: {
     color: colors.textPrimary,
   },
   row: {
